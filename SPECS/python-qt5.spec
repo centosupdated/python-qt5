@@ -2,8 +2,6 @@
 %global with_python3 1
 %global python3_dbus_dir %(%{__python3} -c "import dbus.mainloop; print(dbus.mainloop.__path__[0])" 2>/dev/null || echo "%{python3_sitearch}/dbus/mainloop")
 %endif
-%global with_python2 0
-%global python2_dbus_dir %(%{__python2} -c "import dbus.mainloop; print(dbus.mainloop.__path__[0])" 2>/dev/null || echo "%{python2_sitearch}/dbus/mainloop")
 
 # enable/disable individual modules
 # drop power64, it's not supported yet (than)
@@ -19,21 +17,20 @@
 
 %global rpm_macros_dir %(d=%{_rpmconfigdir}/macros.d; [ -d $d ] || d=%{_sysconfdir}/rpm; echo $d)
 
+## f29+ no longer using separate sipdir for python3
+%global py3_sipdir %{_datadir}/sip/PyQt5
+
 # see also https://lists.fedoraproject.org/archives/list/devel@lists.fedoraproject.org/thread/JQQ66XJSIT2FGTK2YQY7AXMEH5IXMPUX/
 %undefine _strict_symbol_defs_build
 
 Summary: PyQt5 is Python bindings for Qt5
 Name:    python-qt5
-Version: 5.11.2
-Release: 3%{?dist}
+Version: 5.13.1
+Release: 1%{?dist}
 
 License: GPLv3
 Url:     http://www.riverbankcomputing.com/software/pyqt/
-%if 0%{?snap:1}
-Source0: http://www.riverbankcomputing.com/static/Downloads/PyQt5/PyQt5_gpl-%{version}%{?snap:-snapshot-%{snap}}.tar.gz
-%else
-Source0: http://downloads.sourceforge.net/project/pyqt/PyQt5/PyQt-%{version}/PyQt5_gpl-%{version}.tar.gz
-%endif
+Source0: http://www.riverbankcomputing.com/static/Downloads/PyQt5/%{version}/PyQt5_gpl-%{version}.tar.gz
 Source1: macros.pyqt5
 # wrapper, see https://bugzilla.redhat.com/show_bug.cgi?id=1193107#c9
 Source2: pylupdate5.sh
@@ -45,11 +42,8 @@ Source4: pyuic5.sh
 ## upstreamable patches
 Patch0: python-qt5_sipdir.patch
 
-# support newer Qt5 releases than 5.11.1
+# support newer Qt5 releases
 Patch1: PyQt5-Timeline.patch
-
-# make configure.py check for runtime PyQt5.sip dep informative (non-fatal)
-Patch2: PyQt5_gpl-5.11.2-sip_check.patch
 
 BuildRequires: chrpath
 BuildRequires: findutils
@@ -74,22 +68,12 @@ BuildRequires: pkgconfig(Qt5X11Extras)
 BuildRequires: pkgconfig(Qt5Xml) pkgconfig(Qt5XmlPatterns)
 BuildRequires: pkgconfig(Qt5WebChannel)
 BuildRequires: pkgconfig(Qt5WebSockets)
-%global sip_ver 4.19.12
-BuildRequires: sip >= %{sip_ver}
-%if 0%{?with_python2}
-BuildRequires: python2-devel python2
-BuildRequires: python2-enum34
-BuildRequires: python2-dbus
-BuildRequires: python2-pyqt5-sip >= %{sip_ver}
-BuildRequires: python2-sip-devel >= %{sip_ver}
-%endif
+%global sip_ver 4.19.19
 %if 0%{?with_python3}
 BuildRequires: python%{python3_pkgversion}-devel python%{python3_pkgversion}
-BuildRequires: python%{python3_pkgversion}-enum34
-BuildRequires: python%{python3_pkgversion}-pyqt5-sip >= %{sip_ver}
-BuildRequires: python%{python3_pkgversion}-sip >= %{sip_ver}
-BuildRequires: python%{python3_pkgversion}-sip-devel >= %{sip_ver}
 BuildRequires: python%{python3_pkgversion}-dbus
+BuildRequires: python%{python3_pkgversion}-pyqt5-sip >= %{sip_ver}
+BuildRequires: python%{python3_pkgversion}-sip-devel >= %{sip_ver}
 %endif # with_python3
 
 # when split out
@@ -102,46 +86,6 @@ Obsoletes: python-qt5 < 5.5.1-10
 
 %global __provides_exclude_from ^(%{_qt5_plugindir}/.*\\.so)$
 
-%if 0%{?with_python2}
-%package -n python2-qt5
-Summary: Python 2 bindings for Qt5
-Requires: python2-qt5-base%{?_isa} = %{version}-%{release}
-
-BuildRequires: qt5-qtbase-private-devel
-%{?_qt5:Requires: %{_qt5}%{?_isa} = %{_qt5_version}}
-%{?_sip_api:Requires: python2-pyqt5-sip-api(%{_sip_api_major}) >= %{_sip_api}}
-
-Provides: PyQt5 = %{version}-%{release}
-Provides: PyQt5%{?_isa} = %{version}-%{release}
-Provides: python2-PyQt5 = %{version}-%{release}
-Provides: python2-PyQt5%{?_isa} = %{version}-%{release}
-%{?python_provide:%python_provide python2-qt5}
-
-%description -n python2-qt5
-%{summary}.
-
-%package -n python2-qt5-base
-Summary: Python bindings for Qt5 base
-Requires: %{name}-rpm-macros = %{version}-%{release}
-Requires: python2-dbus
-Obsoletes: python-qt5 < 5.5.1-10
-%{?python_provide:%python_provide python2-qt5-base}
-%description -n python2-qt5-base
-%{summary}.
-
-%package -n python2-qt5-devel
-Summary: Development files for %{name}
-Requires: %{name}%{?_isa} = %{version}-%{release}
-Requires: qt5-qtbase-devel
-Requires: python2-sip-devel
-Provides: PyQt5-devel = %{version}-%{release}
-Provides: python2-PyQt5-devel = %{version}-%{release}
-%{?python_provide:%python_provide python2-qt5-devel}
-%description -n python2-qt5-devel
-Files needed to build other bindings for C++ classes that inherit from
-any of the Qt5 classes.
-%endif # with_python2
-
 %package rpm-macros
 Summary: RPM macros %{name}
 # when split out
@@ -153,12 +97,12 @@ BuildArch: noarch
 
 %package -n python%{python3_pkgversion}-qt5
 Summary: Python 3 bindings for Qt5
-%{?_qt5:Requires: %{_qt5}%{?_isa} = %{_qt5_version}}
-%{?_sip_api:Requires: python%{python3_pkgversion}-sip-api(%{_sip_api_major}) >= %{_sip_api}}
 # when split out
 %if 0%{?webengine} || 0%{?webkit}
 Obsoletes: python3-qt5 < 5.5.1-10
 %endif
+Provides: PyQt5 = %{version}-%{release}
+Provides: PyQt5%{?_isa} = %{version}-%{release}
 Provides: python%{python3_pkgversion}-PyQt5 = %{version}-%{release}
 Provides: python%{python3_pkgversion}-PyQt5%{?_isa} = %{version}-%{release}
 Requires: python%{python3_pkgversion}-qt5-base%{?_isa} = %{version}-%{release}
@@ -169,7 +113,11 @@ Requires: python%{python3_pkgversion}-qt5-base%{?_isa} = %{version}-%{release}
 %package -n python%{python3_pkgversion}-qt5-base
 Summary: Python 3 bindings for Qt5 base
 %{?_qt5:Requires: %{_qt5}%{?_isa} = %{_qt5_version}}
+%if 0%{?_python3_sip_api_major}
+%{?_python3_sip_api:Requires: python%{python3_pkgversion}-pyqt5-sip-api(%{_python3_sip_api_major}) >= %{_python3_sip_api}}
+%else
 %{?_sip_api:Requires: python%{python3_pkgversion}-pyqt5-sip-api(%{_sip_api_major}) >= %{_sip_api}}
+%endif
 Provides: python%{python3_pkgversion}-PyQt5-base = %{version}-%{release}
 Provides: python%{python3_pkgversion}-PyQt5-base%{?_isa} = %{version}-%{release}
 Requires: %{name}-rpm-macros = %{version}-%{release}
@@ -197,17 +145,9 @@ BuildArch: noarch
 %{summary}.
 
 %if 0%{?webengine}
-%package -n python2-qt5-webengine
-Summary: Python bindings for Qt5 WebEngine
-BuildRequires: pkgconfig(Qt5WebEngine)
-Obsoletes: python-qt5 < 5.5.1-10
-Requires:  python2-qt5%{?_isa} = %{version}-%{release}
-%{?python_provide:%python_provide python2-qt5-webengine}
-%description -n python2-qt5-webengine
-%{summary}.
-
 %package -n python%{python3_pkgversion}-qt5-webengine
 Summary: Python3 bindings for Qt5 WebEngine
+BuildRequires: pkgconfig(Qt5WebEngine)
 Obsoletes: python3-webengine < 5.5.1-13
 Obsoletes: python3-qt5 < 5.5.1-10
 Requires:  python%{python3_pkgversion}-qt5%{?_isa} = %{version}-%{release}
@@ -217,19 +157,10 @@ Requires:  python%{python3_pkgversion}-qt5%{?_isa} = %{version}-%{release}
 %endif
 
 %if 0%{?webkit}
-%package -n python2-qt5-webkit
-Summary: Python bindings for Qt5 Webkit
-BuildRequires: pkgconfig(Qt5WebKit)
-BuildRequires: pkgconfig(Qt5WebKitWidgets)
-Obsoletes: python3-webkit < 5.5.1-12
-Obsoletes: python-qt5 < 5.5.1-10
-Requires:  python2-qt5%{?_isa} = %{version}-%{release}
-%{?python_provide:%python_provide python2-qt5-webkit}
-%description -n python2-qt5-webkit
-%{summary}.
-
 %package -n python%{python3_pkgversion}-qt5-webkit
 Summary: Python3 bindings for Qt5 Webkit
+BuildRequires: pkgconfig(Qt5WebKit)
+BuildRequires: pkgconfig(Qt5WebKitWidgets)
 Obsoletes: python3-qt5 < 5.5.1-10
 Requires:  python%{python3_pkgversion}-qt5%{?_isa} = %{version}-%{release}
 %{?python_provide:%python_provide python%{python3_pkgversion}-qt5-webkit}
@@ -239,35 +170,15 @@ Requires:  python%{python3_pkgversion}-qt5%{?_isa} = %{version}-%{release}
 
 
 %prep
-%setup -q -n PyQt5_gpl-%{version}%{?snap:-snapshot-%{snap}}
+%setup -q -n PyQt5_gpl-%{version}
 
 %patch0 -p1
 %patch1 -p1
-%patch2 -p1 -b .sip_check
 
 %build
+## see also https://www.riverbankcomputing.com/static/Docs/PyQt5/installation.html
+
 PATH=%{_qt5_bindir}:$PATH ; export PATH
-
-# Python 2 build:
-%if 0%{?with_python2}
-mkdir %{_target_platform}
-# copy sources, seems pure shadow build support broke with 5.9 -- rex
-cp -a * %{_target_platform}/ ||:
-pushd %{_target_platform}
-%{__python2} ./configure.py \
-  --assume-shared \
-  --confirm-license \
-  --no-dist-info \
-  --qmake=%{_qt5_qmake} \
-  --qsci-api --qsci-api-destdir=%{_qt5_datadir}/qsci \
-  --verbose \
-  QMAKE_CFLAGS_RELEASE="%{optflags}" \
-  QMAKE_CXXFLAGS_RELEASE="%{optflags}" \
-  QMAKE_LFLAGS_RELEASE="%{?__global_ldflags}"
-
-%make_build
-popd
-%endif # with_python2
 
 # Python 3 build:
 %if 0%{?with_python3}
@@ -277,13 +188,16 @@ pushd %{_target_platform}-python3
 %{__python3} ./configure.py \
   --assume-shared \
   --confirm-license \
-  --no-dist-info \
   --qmake=%{_qt5_qmake} \
-  --sip=%{_bindir}/python3-sip \
-  --no-qsci-api \
+  %{?with_python2:--no-qsci-api}%{!?with_python2:--qsci-api --qsci-api-destdir=%{_qt5_datadir}/qsci} \
+  %{?py3_sip:--sip=%{_bindir}/python3-sip} \
+  %{?py3_sipdir:--sipdir=%{py3_sipdir}} \
   --verbose \
+  %{?python3_sip_incdir} \
+  --dbus=/usr/include/dbus-1.0/ \
   QMAKE_CFLAGS_RELEASE="%{optflags}" \
   QMAKE_CXXFLAGS_RELEASE="%{optflags}" \
+  QMAKE_CXXFLAGS_RELEASE="%{optflags} -I/usr/%{_lib}/dbus-1.0/include/" \
   QMAKE_LFLAGS_RELEASE="%{?__global_ldflags}"
 
 %make_build
@@ -296,20 +210,28 @@ popd
 # Python 3 build:
 %if 0%{?with_python3}
 %make_install INSTALL_ROOT=%{buildroot} -C %{_target_platform}-python3
-# ensure .so modules are executable for proper -debuginfo extraction
-for i in %{buildroot}%{python3_sitearch}/PyQt5/*.so %{buildroot}%{python3_dbus_dir}/pyqt5.so ; do
-test -x $i  || chmod a+rx $i
-done
-%endif # with_python3
+if [ "%{_prefix}" != "/usr" ]; then
+  cp -ru %{buildroot}/usr/* %{buildroot}%{_prefix}/
+  rm -rf %{buildroot}/usr/*
+fi
+%if "%py3_sipdir" == "%{_datadir}/sip/PyQt5"
+# copy files to old location for compat purposes temporarily
+mkdir -p %{buildroot}%{_datadir}/python3-sip
+cp -alf %{buildroot}%{py3_sipdir} \
+        %{buildroot}%{_datadir}/python3-sip/PyQt5
+%endif
 
-# Python 2 build:
-%if 0%{?with_python2}
-%make_install INSTALL_ROOT=%{buildroot} -C %{_target_platform}
+if [ "%{_prefix}" != "/usr" ]; then
+  cp -ru %{buildroot}/usr/* %{buildroot}%{_prefix}/ || echo "Nothing to copy"
+  rm -rf %{buildroot}/usr/*
+fi
+
 # ensure .so modules are executable for proper -debuginfo extraction
-for i in %{buildroot}%{python2_sitearch}/PyQt5/*.so %{buildroot}%{python2_dbus_dir}/pyqt5.so ; do
-test -x $i || chmod a+rx $i
-done
-%endif # with_python2
+find %{buildroot} -type f -name '*.so' | xargs chmod a+rx
+#for i in %%{buildroot}%%{python3_sitearch}/PyQt5/*.so %%{buildroot}%%{python3_dbus_dir}/pyqt5.so ; do
+#test -x $i  || chmod a+rx $i
+#done
+%endif # with_python3
 
 # remove Python3 code from Python2 directory, fixes FTBFS like PyQt4 (#564633)
 rm -rfv %{buildroot}%{python2_sitearch}/PyQt5/uic/port_v3/
@@ -340,77 +262,6 @@ sed -i \
   %{buildroot}%{_bindir}/{pyrcc5,pylupdate5,pyuic5}
 %endif
 
-
-%if 0%{?with_python2}
-%files -n python2-qt5
-%{_qt5_plugindir}/PyQt5/
-%{python2_sitearch}/PyQt5/QtBluetooth.so
-%{python2_sitearch}/PyQt5/QtDesigner.so
-%{python2_sitearch}/PyQt5/QtHelp.so
-%{python2_sitearch}/PyQt5/QtLocation.so
-%{python2_sitearch}/PyQt5/QtMultimedia.so
-%{python2_sitearch}/PyQt5/QtMultimediaWidgets.so
-%{python2_sitearch}/PyQt5/QtNfc.so
-%{python2_sitearch}/PyQt5/QtPositioning.so
-%{python2_sitearch}/PyQt5/QtQml.so
-%{python2_sitearch}/PyQt5/QtQuick.so
-%{python2_sitearch}/PyQt5/QtQuickWidgets.so
-%{python2_sitearch}/PyQt5/QtSensors.so
-%{python2_sitearch}/PyQt5/QtSerialPort.so
-%{python2_sitearch}/PyQt5/QtSvg.so
-%{python2_sitearch}/PyQt5/QtWebChannel.so
-%{python2_sitearch}/PyQt5/QtWebSockets.so
-%{python2_sitearch}/PyQt5/QtX11Extras.so
-%{python2_sitearch}/PyQt5/QtXmlPatterns.so
-%{python2_sitearch}/PyQt5/uic/
-%{_qt5_plugindir}/designer/libpyqt5.so
-# *was* in -devel
-%{_bindir}/pylupdate5
-%{_bindir}/pyrcc5
-%{_bindir}/pyuic5
-%{python2_sitearch}/PyQt5/pylupdate.so
-%{python2_sitearch}/PyQt5/pylupdate_main.py*
-%{python2_sitearch}/PyQt5/pyrcc.so
-%{python2_sitearch}/PyQt5/pyrcc_main.py*
-
-%files -n python2-qt5-base
-%doc NEWS README
-%license LICENSE
-%{python2_dbus_dir}/pyqt5.so
-%dir %{python2_sitearch}/PyQt5/
-%{python2_sitearch}/PyQt5/__init__.py*
-%{python2_sitearch}/PyQt5/Qt.so
-%{python2_sitearch}/PyQt5/QtCore.so
-%{python2_sitearch}/PyQt5/QtDBus.so
-%{python2_sitearch}/PyQt5/QtGui.so
-%{python2_sitearch}/PyQt5/QtNetwork.so
-%{python2_sitearch}/PyQt5/QtOpenGL.so
-%{python2_sitearch}/PyQt5/QtPrintSupport.so
-%{python2_sitearch}/PyQt5/QtSql.so
-%{python2_sitearch}/PyQt5/QtTest.so
-%{python2_sitearch}/PyQt5/QtWidgets.so
-%{python2_sitearch}/PyQt5/QtXml.so
-%{python2_sitearch}/PyQt5/_QOpenGLFunctions_2_0.so
-%{python2_sitearch}/PyQt5/_QOpenGLFunctions_2_1.so
-%{python2_sitearch}/PyQt5/_QOpenGLFunctions_4_1_Core.so
-
-%if 0%{?webengine}
-%files -n python2-qt5-webengine
-%{python2_sitearch}/PyQt5/QtWebEngine.*
-%{python2_sitearch}/PyQt5/QtWebEngineCore.*
-%{python2_sitearch}/PyQt5/QtWebEngineWidgets.*
-%endif
-
-%if 0%{?webkit}
-%files -n python2-qt5-webkit
-%{python2_sitearch}/PyQt5/QtWebKit.*
-%{python2_sitearch}/PyQt5/QtWebKitWidgets.*
-%endif
-
-%files -n python2-qt5-devel
-%{_datadir}/sip/PyQt5/
-%endif # with_python2
-
 %files rpm-macros
 %{rpm_macros_dir}/macros.pyqt5
 
@@ -434,24 +285,14 @@ sed -i \
 %{python3_sitearch}/PyQt5/QtWebSockets.*
 %{python3_sitearch}/PyQt5/QtX11Extras.*
 %{python3_sitearch}/PyQt5/QtXmlPatterns.*
-%{python3_sitearch}/PyQt5/uic/
-# *was* in python3-qt5-devel
-%{_bindir}/pylupdate5
-%{_bindir}/pyrcc5
-%{_bindir}/pyuic5
-%{python3_sitearch}/PyQt5/pylupdate.so
-%{python3_sitearch}/PyQt5/pylupdate_main.py*
-%{python3_sitearch}/PyQt5/pyrcc.so
-%{python3_sitearch}/PyQt5/pyrcc_main.py*
-%{_qt5_plugindir}/PyQt5/libpyqt5qmlplugin.so
-%{_qt5_plugindir}/designer/libpyqt5.so
 
 %files -n python%{python3_pkgversion}-qt5-base
 %doc NEWS README
 %license LICENSE
 %{python3_dbus_dir}/pyqt5.so
 %dir %{python3_sitearch}/PyQt5/
-%{python3_sitearch}/PyQt5/__pycache__/
+%{python3_sitearch}/PyQt5-%{version}.dist-info
+%{python3_sitearch}/PyQt5/__pycache__/__init__.*
 %{python3_sitearch}/PyQt5/__init__.py*
 %{python3_sitearch}/PyQt5/Qt.*
 %{python3_sitearch}/PyQt5/QtCore.*
@@ -467,6 +308,20 @@ sed -i \
 %{python3_sitearch}/PyQt5/_QOpenGLFunctions_2_0.*
 %{python3_sitearch}/PyQt5/_QOpenGLFunctions_2_1.*
 %{python3_sitearch}/PyQt5/_QOpenGLFunctions_4_1_Core.*
+# plugins
+%{_qt5_plugindir}/PyQt5/
+%{_qt5_plugindir}/designer/libpyqt5.so
+%{python3_sitearch}/PyQt5/uic/
+# *was* in python3-qt5-devel
+%{_bindir}/pylupdate5
+%{_bindir}/pyrcc5
+%{_bindir}/pyuic5
+%{python3_sitearch}/PyQt5/pylupdate.so
+%{python3_sitearch}/PyQt5/pylupdate_main.py*
+%{python3_sitearch}/PyQt5/__pycache__/pylupdate_main*
+%{python3_sitearch}/PyQt5/pyrcc.so
+%{python3_sitearch}/PyQt5/pyrcc_main.py*
+%{python3_sitearch}/PyQt5/__pycache__/pyrcc_main*
 
 %if 0%{?webengine}
 %files -n python%{python3_pkgversion}-qt5-webengine
@@ -482,15 +337,27 @@ sed -i \
 %endif
 
 %files -n python%{python3_pkgversion}-qt5-devel
-%{_datadir}/sip/PyQt5/
+%{py3_sipdir}/
+# compat location
+%dir %{_datadir}/python3-sip/
+%{_datadir}/python3-sip/PyQt5/
 %endif # with_python3
 
 %files doc
 #doc doc/*
 %doc examples/
+# avoid dep on qscintilla-python, own %%_qt5_datadir/qsci/... here for now
+%dir %{_qt5_datadir}/qsci/
+%dir %{_qt5_datadir}/qsci/api/
+%dir %{_qt5_datadir}/qsci/api/python/
+%doc %{_qt5_datadir}/qsci/api/python/PyQt5.api
 
 
 %changelog
+* Fri Nov 22 2019 Jan Grulich <jgrulich@redhat.com> - 5.13.1-1
+- 5.13.1
+  Resolves: bz#1775603
+
 * Tue Jul 17 2018 Jan Grulich <jgrulich@redhat.com> - 5.11.2-3
 - BR: sip + sync with Fedora
 
