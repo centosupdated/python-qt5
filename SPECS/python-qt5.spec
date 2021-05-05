@@ -28,7 +28,7 @@
 Summary: PyQt5 is Python bindings for Qt5
 Name:    python-qt5
 Version: 5.15.0
-Release: 1%{?dist}
+Release: 2%{?dist}
 
 License: GPLv3
 Url:     http://www.riverbankcomputing.com/software/pyqt/
@@ -355,6 +355,10 @@ sed -i \
 
 
 %changelog
+* Wed Apr 28 2021 Jan Grulich <jgrulich@redhat.com> - 5.15.0-2
+- Rebuild (binutils)
+  Resolves: bz#1949066
+
 * Tue Apr 13 2021 Jan Grulich <jgrulich@redhat.com> - 5.15.0-1
 - 5.15.0
   Resolves: bz#1949066
