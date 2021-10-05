@@ -20,17 +20,19 @@
 ## f29+ no longer using separate sipdir for python3
 %global py3_sipdir %{_datadir}/sip/PyQt5
 
+%global sip_ver 4.19.23
+
 # see also https://lists.fedoraproject.org/archives/list/devel@lists.fedoraproject.org/thread/JQQ66XJSIT2FGTK2YQY7AXMEH5IXMPUX/
 %undefine _strict_symbol_defs_build
 
 Summary: PyQt5 is Python bindings for Qt5
 Name:    python-qt5
-Version: 5.13.1
-Release: 1%{?dist}
+Version: 5.15.0
+Release: 2%{?dist}
 
 License: GPLv3
 Url:     http://www.riverbankcomputing.com/software/pyqt/
-Source0: http://www.riverbankcomputing.com/static/Downloads/PyQt5/%{version}/PyQt5_gpl-%{version}.tar.gz
+Source0: https://files.pythonhosted.org/packages/8c/90/82c62bbbadcca98e8c6fa84f1a638de1ed1c89e85368241e9cc43fcbc320/PyQt5-%{version}.tar.gz
 Source1: macros.pyqt5
 # wrapper, see https://bugzilla.redhat.com/show_bug.cgi?id=1193107#c9
 Source2: pylupdate5.sh
@@ -49,6 +51,7 @@ BuildRequires: chrpath
 BuildRequires: findutils
 BuildRequires: pkgconfig(dbus-1)
 BuildRequires: pkgconfig(dbus-python)
+BuildRequires: qt5-qtbase-private-devel
 BuildRequires: pkgconfig(Qt5Core) >= 5.5
 BuildRequires: pkgconfig(Qt5Bluetooth)
 BuildRequires: pkgconfig(Qt5DBus)
@@ -60,7 +63,7 @@ BuildRequires: pkgconfig(Qt5Nfc)
 BuildRequires: pkgconfig(Qt5Network) pkgconfig(Qt5OpenGL)
 BuildRequires: pkgconfig(Qt5Positioning)
 BuildRequires: pkgconfig(Qt5Quick) pkgconfig(Qt5QuickWidgets)
-BuildRequires: pkgconfig(Qt5Script)
+#BuildRequires: pkgconfig(Qt5Script)
 BuildRequires: pkgconfig(Qt5Sensors)
 BuildRequires: pkgconfig(Qt5SerialPort)
 BuildRequires: pkgconfig(Qt5Sql) pkgconfig(Qt5Svg) pkgconfig(Qt5Test)
@@ -68,7 +71,7 @@ BuildRequires: pkgconfig(Qt5X11Extras)
 BuildRequires: pkgconfig(Qt5Xml) pkgconfig(Qt5XmlPatterns)
 BuildRequires: pkgconfig(Qt5WebChannel)
 BuildRequires: pkgconfig(Qt5WebSockets)
-%global sip_ver 4.19.19
+
 %if 0%{?with_python3}
 BuildRequires: python%{python3_pkgversion}-devel python%{python3_pkgversion}
 BuildRequires: python%{python3_pkgversion}-dbus
@@ -170,7 +173,7 @@ Requires:  python%{python3_pkgversion}-qt5%{?_isa} = %{version}-%{release}
 
 
 %prep
-%setup -q -n PyQt5_gpl-%{version}
+%setup -q -n PyQt5-%{version}
 
 %patch0 -p1
 %patch1 -p1
@@ -193,11 +196,9 @@ pushd %{_target_platform}-python3
   %{?py3_sip:--sip=%{_bindir}/python3-sip} \
   %{?py3_sipdir:--sipdir=%{py3_sipdir}} \
   --verbose \
-  %{?python3_sip_incdir} \
-  --dbus=/usr/include/dbus-1.0/ \
+  --dbus=%{_includedir}/dbus-1.0/ \
   QMAKE_CFLAGS_RELEASE="%{optflags}" \
-  QMAKE_CXXFLAGS_RELEASE="%{optflags}" \
-  QMAKE_CXXFLAGS_RELEASE="%{optflags} -I/usr/%{_lib}/dbus-1.0/include/" \
+  QMAKE_CXXFLAGS_RELEASE="%{optflags} `pkg-config --cflags dbus-python`" \
   QMAKE_LFLAGS_RELEASE="%{?__global_ldflags}"
 
 %make_build
@@ -354,6 +355,14 @@ sed -i \
 
 
 %changelog
+* Wed Apr 28 2021 Jan Grulich <jgrulich@redhat.com> - 5.15.0-2
+- Rebuild (binutils)
+  Resolves: bz#1949066
+
+* Tue Apr 13 2021 Jan Grulich <jgrulich@redhat.com> - 5.15.0-1
+- 5.15.0
+  Resolves: bz#1949066
+
 * Fri Nov 22 2019 Jan Grulich <jgrulich@redhat.com> - 5.13.1-1
 - 5.13.1
   Resolves: bz#1775603
